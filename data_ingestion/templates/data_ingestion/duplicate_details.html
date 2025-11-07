@@ -1,0 +1,82 @@
+{% extends "data_ingestion/base.html" %}
+
+{% block title %}Details - {{ upload_status.file_name }}{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <a href="{% url 'dashboard' %}" class="text-indigo-600 hover:text-indigo-800 font-medium flex items-center mb-4">
+        <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
+        Back to Dashboard
+    </a>
+    <h2 class="text-3xl font-bold text-gray-800 border-b pb-2">Record Details for: <span id="upload-detail-id" class="hidden">{{ upload_status.id }}</span>{{ upload_status.file_name }}</h2>
+    
+    {% if upload_status.status == 'FAILED' %}
+    <div class="bg-red-100 border border-red-400 text-red-700 p-4 rounded-lg shadow-md">
+        <h3 class="font-bold text-xl mb-2">Processing Failed!</h3>
+        <p class="text-sm">Cause:</p>
+        <pre class="text-sm bg-red-50 p-3 rounded mt-1 overflow-x-auto whitespace-pre-wrap">{{ upload_status.failure_cause|default:"Unknown error occurred during processing." }}</pre>
+    </div>
+    {% elif upload_status.status != 'COMPLETED' %}
+    <div class="bg-yellow-100 border border-yellow-400 text-yellow-700 p-4 rounded-lg shadow-md">
+        <h3 class="font-bold text-xl mb-2">Task Status: {{ upload_status.get_status_display }}</h3>
+        <p class="text-sm">This page will automatically refresh once the task is complete. Check the dashboard for status.</p>
+    </div>
+    {% endif %}
+
+    {% if upload_status.status == 'COMPLETED' %}
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-6 bg-white p-6 rounded-xl shadow-lg">
+        <div>
+            <p class="text-sm font-medium text-gray-500">Total Records</p>
+            <p class="text-2xl font-extrabold text-gray-900">{{ upload_status.total_records }}</p>
+        </div>
+        <div>
+            <p class="text-sm font-medium text-gray-500">Unique Records</p>
+            <p class="text-2xl font-extrabold text-green-600">{{ upload_status.unique_records }}</p>
+        </div>
+        <div>
+            <p class="text-sm font-medium text-gray-500">Skipped Records</p>
+            <p class="text-2xl font-extrabold text-yellow-700">{{ upload_status.skipped_records }}</p>
+        </div>
+        <div>
+            <p class="text-sm font-medium text-gray-500">Duplicate Records</p>
+            <p class="text-2xl font-extrabold text-red-600">{{ upload_status.duplicate_count }}</p>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-lg overflow-x-auto">
+        <table class="min-w-full divide-y divide-gray-200">
+            <thead class="bg-gray-50">
+                <tr>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Email (Key)</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Phone</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">City, Country</th>
+                </tr>
+            </thead>
+            <tbody class="bg-white divide-y divide-gray-200">
+                {% for record in records %}
+                <tr class="{% if record.is_duplicate %}bg-red-50 hover:bg-red-100{% else %}hover:bg-gray-50{% endif %}">
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                        {% if record.is_duplicate %}
+                            <span class="status-badge bg-red-200 text-red-800">DUPLICATE</span>
+                        {% else %}
+                            <span class="status-badge bg-green-200 text-green-800">UNIQUE</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{{ record.FirstName }} {{ record.LastName }}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ record.Email }}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ record.Phone|default:'N/A' }}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ record.City|default:'N/A' }}, {{ record.Country|default:'N/A' }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" class="px-6 py-4 text-center text-gray-500">No records found for this upload.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

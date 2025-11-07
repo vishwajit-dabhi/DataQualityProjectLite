@@ -1,0 +1,44 @@
+# General Python
+__pycache__/
+*.py[cod]
+*.so
+.Python
+*.pyo
+*.pyd
+
+# Virtual environments
+venv/
+.venv/
+env/
+ENV/
+*.swp
+
+# Build / packaging
+build/
+dist/
+*.egg-info/
+*.egg
+pip-wheel-metadata/
+
+# Django / project-specific
+db.sqlite3
+temp_uploads/
+media/
+staticfiles/
+*.log
+local_settings.py
+
+# IDE / editor
+.vscode/
+.idea/
+*.iml
+
+# Testing / coverage
+.pytest_cache/
+.coverage
+htmlcov/
+coverage.xml
+
+# OS files
+Thumbs.db
+.DS_Store

@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DQ Project - {% block title %}{% endblock %}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f7f9fb; }
+        .container { max-width: 1200px; }
+        .status-badge { display: inline-block; padding: 0.25rem 0.75rem; border-radius: 9999px; font-size: 0.875rem; font-weight: 600; }
+        .status-PENDING { background-color: #fef3c7; color: #b45309; } /* Amber */
+        .status-PROCESSING { background-color: #dbeafe; color: #1e40af; animation: pulse 2s infinite; } /* Blue */
+        .status-COMPLETED { background-color: #d1fae5; color: #065f46; } /* Green */
+        .status-FAILED { background-color: #fee2e2; color: #991b1b; } /* Red */
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+    </style>
+    {% block extra_head %}{% endblock %}
+</head>
+<body class="min-h-screen">
+    <header class="bg-white shadow-md">
+        <div class="container mx-auto px-4 py-4 flex justify-between items-center">
+            <h1 class="text-2xl font-bold text-gray-800">DQ Project Dashboard</h1>
+            <nav>
+                <a href="{% url 'upload_page' %}" class="text-gray-600 hover:text-indigo-600 mr-4 font-medium">Upload New CSV</a>
+                <a href="{% url 'dashboard' %}" class="text-gray-600 hover:text-indigo-600 font-medium">View Dashboard</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container mx-auto p-4 md:p-8">
+        {% if error %}
+        <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4" role="alert">
+            <p class="font-bold">Error</p>
+            <p class="text-sm">{{ error }}</p>
+        </div>
+        {% endif %}
+        {% block content %}{% endblock %}
+    </main>
+
+    {% block extra_js %}
+    <script>
+        // Global utility to get CSRF token
+        function getCookie(name) {
+            let cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                const cookies = document.cookie.split(';');
+                for (let i = 0; i < cookies.length; i++) {
+                    const cookie = cookies[i].trim();
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+
+        // --- Global Polling Logic for all pages ---
+        document.addEventListener('DOMContentLoaded', function() {
+            // Check if we are on the dashboard page or a detail page
+            const isDashboard = window.location.pathname.includes('dashboard');
+            const isDetail = window.location.pathname.includes('details');
+
+            if (isDashboard || isDetail) {
+                // Collect IDs of jobs that are currently PENDING or PROCESSING
+                const trackingIds = new Set();
+                
+                // On dashboard, track all rows
+                if (isDashboard) {
+                    document.querySelectorAll('.status-PROCESSING, .status-PENDING').forEach(el => {
+                        const row = el.closest('tr');
+                        if (row) trackingIds.add(parseInt(row.id.replace('upload-row-', '')));
+                    });
+                } 
+                // On detail page, track only the current job
+                else if (isDetail) {
+                    const detailElement = document.getElementById('upload-detail-id');
+                    if (detailElement) trackingIds.add(parseInt(detailElement.textContent));
+                }
+                
+                if (trackingIds.size > 0) {
+                    const pollingInterval = 5000; // Poll every 5 seconds
+                    
+                    const pollStatus = () => {
+                        trackingIds.forEach(uploadId => {
+                            const url = `/api/status/${uploadId}/`;
+                            fetch(url)
+                                .then(response => response.json())
+                                .then(data => {
+                                    if (data.status.toUpperCase() === 'COMPLETED' || data.status.toUpperCase() === 'FAILED') {
+                                        // Stop tracking this job
+                                        trackingIds.delete(uploadId);
+                                        
+                                        // If on dashboard, reload to get updated aggregates/table state
+                                        if (isDashboard) {
+                                            window.location.reload();
+                                        } 
+                                        // If on detail page, reload to show the completed data
+                                        else if (isDetail) {
+                                            window.location.reload();
+                                        }
+                                    } else {
+                                        // Update status on the dashboard dynamically if possible
+                                        if (isDashboard) {
+                                            updateDashboardRow(data);
+                                        }
+                                    }
+                                })
+                                .catch(error => console.error('Error fetching status:', error));
+                        });
+                        
+                        // Stop polling if all tasks are completed
+                        if (trackingIds.size === 0) {
+                            clearInterval(window.statusPollTimer);
+                        }
+                    };
+                    
+                    // Start polling
+                    window.statusPollTimer = setInterval(pollStatus, pollingInterval);
+                }
+            }
+        });
+
+        // Function specific to updating a dashboard row
+        function updateDashboardRow(data) {
+            const row = document.getElementById(`upload-row-${data.id}`);
+            if (!row) return;
+
+            // Update Status
+            const statusCell = row.querySelector('.status-badge');
+            statusCell.textContent = data.status.toUpperCase();
+            statusCell.className = `status-badge status-${data.status.toUpperCase()}`;
+            
+            // Update Metrics
+            row.querySelector('.data-total-records').textContent = data.total_records;
+            row.querySelector('.data-unique-records').textContent = data.unique_records;
+            row.querySelector('.data-skipped-records').textContent = data.skipped_records;
+            row.querySelector('.data-duplicate-records').textContent = data.duplicate_count;
+            row.querySelector('.data-processing-time').textContent = data.processing_time || 'N/A';
+            
+            // Update Failure Cause
+            const failureCell = row.querySelector('.data-failure-cause');
+            if (failureCell) {
+                failureCell.textContent = data.failure_cause || 'N/A';
+                failureCell.classList.toggle('text-red-700', data.status.toUpperCase() === 'FAILED');
+            }
+
+            // Update Action Link
+            const actionCell = row.querySelector('td:last-child');
+            if (data.status.toUpperCase() === 'COMPLETED') {
+                actionCell.innerHTML = `<a href="/details/${data.id}/" class="text-indigo-600 hover:text-indigo-900">View Details</a>`;
+            } else if (data.status.toUpperCase() === 'FAILED') {
+                 actionCell.innerHTML = `<span>Error (See Cause)</span>`;
+            } else {
+                actionCell.innerHTML = `<span>N/A</span>`;
+            }
+        }
+    </script>
+    {% endblock %}
+</body>
+</html>

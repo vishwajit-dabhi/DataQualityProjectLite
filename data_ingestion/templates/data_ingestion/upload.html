@@ -1,0 +1,58 @@
+{% extends "data_ingestion/base.html" %}
+
+{% block title %}CSV Upload{% endblock %}
+
+{% block content %}
+<div class="flex flex-col items-center">
+    <div class="w-full max-w-lg bg-white p-8 rounded-xl shadow-lg border border-gray-200">
+        <h2 class="text-3xl font-extrabold text-gray-900 mb-6 text-center">Upload CSV for Duplicate Check</h2>
+        
+        {% if error %}
+        <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4" role="alert">
+            <p class="font-bold">Error</p>
+            <p class="text-sm">{{ error }}</p>
+        </div>
+        {% endif %}
+
+        <form method="post" enctype="multipart/form-data" action="{% url 'upload_page' %}" class="space-y-6">
+            {% csrf_token %}
+            
+            <div class="flex items-center justify-center w-full">
+                <label for="dropzone-file" class="flex flex-col items-center justify-center w-full h-48 border-2 border-gray-300 border-dashed rounded-lg cursor-pointer bg-gray-50 hover:bg-gray-100 transition-colors">
+                    <div class="flex flex-col items-center justify-center pt-5 pb-6">
+                        <svg class="w-8 h-8 mb-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.888-7.903A5 5 0 0115.9 6L16 6a5 5 0 014 4.973V16a3 3 0 01-3 3H7a3 3 0 01-3-3v-5l.777-.389z"></path></svg>
+                        <p id="file-name-display" class="mb-2 text-sm text-gray-500"><span class="font-semibold">Click to upload</span> or drag and drop</p>
+                        <p class="text-xs text-gray-500">CSV file (Max 10MB)</p>
+                    </div>
+                    <input id="dropzone-file" type="file" name="file" accept=".csv" class="hidden" required />
+                </label>
+            </div> 
+
+            <button type="submit" class="w-full text-white bg-indigo-600 hover:bg-indigo-700 focus:ring-4 focus:outline-none focus:ring-indigo-300 font-medium rounded-lg text-lg px-5 py-3 text-center transition-colors shadow-md">
+                Start Duplicate Processing
+            </button>
+        </form>
+
+        <p class="mt-6 text-sm text-gray-500 text-center">
+            Note: Processing runs in a background thread. You will be redirected to the dashboard to monitor progress.
+        </p>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const fileInput = document.getElementById('dropzone-file');
+        const fileNameDisplay = document.getElementById('file-name-display');
+
+        fileInput.addEventListener('change', function() {
+            if (this.files.length > 0) {
+                fileNameDisplay.innerHTML = `<span class="font-semibold text-indigo-600">${this.files[0].name}</span> selected.`;
+            } else {
+                fileNameDisplay.innerHTML = `<span class="font-semibold">Click to upload</span> or drag and drop`;
+            }
+        });
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,86 @@
+{% extends "data_ingestion/base.html" %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="space-y-8">
+    <h2 class="text-4xl font-bold text-gray-800">System Overview</h2>
+
+    <div class="grid grid-cols-1 md:grid-cols-5 gap-6">
+        <div class="bg-white p-6 rounded-xl shadow-lg border-l-4 border-indigo-500">
+            <p class="text-sm font-medium text-gray-500">Total Uploads Completed</p>
+            <p class="text-4xl font-extrabold text-gray-900 mt-1">{{ aggregate.total_uploads|default:0 }}</p>
+        </div>
+        <div class="bg-white p-6 rounded-xl shadow-lg border-l-4 border-blue-500">
+            <p class="text-sm font-medium text-gray-500">Total Records Processed</p>
+            <p class="text-4xl font-extrabold text-gray-900 mt-1">{{ aggregate.total_records|default:0 }}</p>
+        </div>
+        <div class="bg-white p-6 rounded-xl shadow-lg border-l-4 border-green-500">
+            <p class="text-sm font-medium text-gray-500">Total Unique Records</p>
+            <p class="text-4xl font-extrabold text-gray-900 mt-1">{{ aggregate.total_unique|default:0 }}</p>
+        </div>
+        <div class="bg-white p-6 rounded-xl shadow-lg border-l-4 border-red-500">
+            <p class="text-sm font-medium text-gray-500">Total Duplicates Found</p>
+            <p class="text-4xl font-extrabold text-gray-900 mt-1">{{ aggregate.total_duplicates|default:0 }}</p>
+        </div>
+        <div class="bg-white p-6 rounded-xl shadow-lg border-l-4 border-yellow-500">
+            <p class="text-sm font-medium text-gray-500">Total Skipped Records</p>
+            <p class="text-4xl font-extrabold text-gray-900 mt-1">{{ aggregate.total_skipped|default:0 }}</p>
+        </div>
+    </div>
+
+    <div>
+        <h3 class="text-2xl font-semibold text-gray-800 mb-4">Recent Uploads Status (Auto-Refreshing)</h3>
+        <div class="bg-white rounded-xl shadow-lg overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">File Name</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Time</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Total Rec.</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Unique</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Skipped</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Duplicates</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Proc. Time</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Failure Cause</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Action</th>
+                    </tr>
+                </thead>
+                <tbody id="upload-table-body" class="bg-white divide-y divide-gray-200">
+                    {% for upload in recent_uploads %}
+                    <tr id="upload-row-{{ upload.id }}">
+                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{{ upload.file_name }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ upload.upload_time|date:"Y-m-d H:i" }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <span class="status-badge status-{{ upload.status }}">{{ upload.get_status_display }}</span>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 data-total-records">{{ upload.total_records }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 data-unique-records">{{ upload.unique_records }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-yellow-700 data-skipped-records">{{ upload.skipped_records }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 data-duplicate-records">{{ upload.duplicate_count }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 data-processing-time">{% if upload.end_processing_time %}{{ upload.processing_time|stringformat:"s"}}{% else %}N/A{% endif %}</td>
+                        <td class="px-6 py-4 text-sm {% if upload.status == 'FAILED' %}text-red-700{% else %}text-gray-500{% endif %} max-w-xs overflow-hidden text-ellipsis data-failure-cause">
+                            {% if upload.failure_cause %}{{ upload.failure_cause }}{% else %}N/A{% endif %}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                            {% if upload.status == 'COMPLETED' %}
+                                <a href="{% url 'duplicate_detail' upload.id %}" class="text-indigo-600 hover:text-indigo-900">View Details</a>
+                            {% elif upload.status == 'FAILED' %}
+                                <span>Error (See Cause)</span>
+                            {% else %}
+                                <span>N/A</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="10" class="px-6 py-4 text-center text-gray-500">No uploads found. Start by uploading a CSV!</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
